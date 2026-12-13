@@ -2,7 +2,7 @@
 // Every file comes from this version's cache. "Make iPad Site.bat" stamps VERSION, so when a new
 // version is published the iPad downloads the whole set in the background and uses it from the
 // next launch on (never a mix of old and new files).
-const VERSION = '03d6440c1472';
+const VERSION = 'b354d4c9c515';
 const CACHE = 'script-follower-' + VERSION;
 const FILES = [
   'index.html', 'core.js', 'manifest.webmanifest',

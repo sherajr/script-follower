@@ -33,7 +33,7 @@
   #app { display: flex; flex-direction: column; height: 100%; }
   @supports (height: 100dvh) { #app { height: 100dvh; } }
   html { touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-  html.ios body { position: fixed; inset: 0; }   /* stops the whole page rubber-banding on iPad */
+  html.ios body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }   /* stops the whole page rubber-banding on iPad */
 
   /* ---------- top bar ---------- */
   #bar { flex: none; display: flex; align-items: center; gap: 14px; padding: 7px 12px; background: var(--panel);
@@ -171,7 +171,7 @@
   #findCount { color: var(--faint); font-size: 13px; min-width: 60px; }
   #toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 9; background: var(--panel2); border: 1px solid var(--rule);
     padding: 10px 18px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 15px; max-width: 80vw; }
-  #welcome { position: fixed; inset: 52px 0 38px; display: grid; place-items: center; background: var(--bg); z-index: 4;
+  #welcome { position: fixed; top: 52px; right: 0; bottom: 38px; left: 0; display: grid; place-items: center; background: var(--bg); z-index: 4;
     top: calc(52px + env(safe-area-inset-top)); overflow: auto; }
   html.touch #backPill { bottom: calc(128px + env(safe-area-inset-bottom)); }
   #welcome .card { text-align: center; max-width: 560px; padding: 20px; }
@@ -180,12 +180,28 @@
   #welcome .small { font-size: 14px; color: var(--faint); }
   .primary { background: var(--accent); color: #1a1400; border: none; border-radius: 9px; padding: 12px 26px; font-weight: 700; font-size: 17px; cursor: pointer; margin: 10px 0; }
   @media (hover: hover) { .primary:hover { filter: brightness(1.06); } }
-  #dropHint { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(12, 14, 17, .85);
+  #dropHint { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; display: grid; place-items: center; background: rgba(12, 14, 17, .85);
     border: 3px dashed var(--accent); font-size: 28px; font-weight: 700; color: var(--accent); pointer-events: none; }
 
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: 12px; padding: 0; width: min(560px, 92vw);
     box-shadow: 0 20px 60px rgba(0,0,0,.6); }
   dialog::backdrop { background: rgba(0, 0, 0, .55); }
+  /* Safari before 15.4 has no <dialog>: the script below gives it a stand-in that uses these. */
+  dialog.pf { display: none; position: fixed; top: 50%; left: 50%; margin: 0; z-index: 31;
+    -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); }
+  dialog.pf[open] { display: block; }
+  #dlgBack { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: rgba(0, 0, 0, .55); }
+  /* Flexbox `gap` arrived in Safari 14.1, the same version as `inset`: older iPads get margins instead. */
+  @supports not (inset: 0) {
+    #bar > * + * { margin-left: 14px; }
+    .listen > * + *, #cue > * + *, #touchBar > * + *, #findBox > * + * { margin-left: 8px; }
+    #where > * + * { margin-left: 10px; }
+    .tools > * + * { margin-left: 4px; }
+    #banner > * + *, #heard > * + *, .row > * + * { margin-left: 12px; }
+    #heardText > * + * { margin-left: .35em; }
+    .simul > * + * { margin-left: 22px; }
+    @media (max-width: 980px) { #bar > * + * { margin-left: 9px; } }
+  }
   dialog header { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--rule); }
   dialog header h2 { margin: 0; font-size: 17px; }
   dialog header button { margin-left: auto; background: none; border: none; color: var(--dim); font-size: 20px; cursor: pointer; }
@@ -329,12 +345,13 @@
     <div id="helpIpad" hidden>
       <h3>On the iPad</h3>
       <ul>
+        <li>Use it in a <b>Safari</b> tab. Apple lets only Safari listen: in Chrome, other browsers, or from a Home Screen icon, the script works but listening doesn't.</li>
         <li>Listening uses Apple's dictation. Turn it on in <b>Settings → General → Keyboard → Enable Dictation</b>, and allow the microphone and speech recognition when asked.</li>
         <li>Apple's dictation often needs internet (older iPads send the audio to Apple). If listening stops with a network message, check Wi-Fi.</li>
         <li>So the screen stays on: <b>Settings → Display &amp; Brightness → Auto-Lock → Never</b> for the show.</li>
         <li>Dictation catches spoken lines much better than songs. During numbers, use <b>Song ⏭&#xFE0E;</b> and <b>▼ Next line</b>.</li>
         <li>Scripts open from the Files app. Save them there first (email them to yourself, or use iCloud Drive, Google Drive or OneDrive).</li>
-        <li>Everything else works with no internet once the app is installed on the Home Screen.</li>
+        <li>After the first visit, the page opens without internet. Safari may drop that copy if the page isn't opened for a week or more, so open it once on Wi-Fi before show days.</li>
       </ul>
     </div>
   </div>
@@ -361,6 +378,16 @@
     matchMedia('(display-mode: fullscreen)').matches;
   const TOUCH = IOS || matchMedia('(hover: none) and (pointer: coarse)').matches;
   const ON_LAPTOP = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // Every iPad browser runs Safari's engine, but Apple lets only Safari itself, in a tab, use speech
+  // recognition. Chrome, Firefox, Edge and Home Screen web apps get the API, but it never hears.
+  const IOS_BROWSER = !IOS ? '' : /CriOS/.test(UA) ? 'Chrome' : /FxiOS/.test(UA) ? 'Firefox' : /EdgiOS/.test(UA) ? 'Edge'
+    : /OPiOS|OPT\//.test(UA) ? 'Opera' : /GSA\//.test(UA) ? 'The Google app' : /Ddg\//.test(UA) ? 'DuckDuckGo' : '';
+  const SITE_ADDR = (location.host + location.pathname).replace(/[^/]*$/, '');
+  // Web pages could first use speech recognition in iOS 14.5. Older iPads (iPad Air 1, mini 2 and 3 stop
+  // at iOS 12.5) can show and step through the script, but can't listen.
+  const IOS_V = (IOS && (UA.match(/OS (\d+)_(\d+)(?:_(\d+))? like Mac/) || UA.match(/Version\/(\d+)\.(\d+)(?:\.(\d+))?/))) || null;
+  const IOS_OLD = !!IOS_V && (+IOS_V[1] < 14 || (+IOS_V[1] === 14 && +IOS_V[2] < 5));
+  const IOS_V_TEXT = IOS_V ? IOS_V.slice(1).filter(Boolean).join('.') : '';
   document.documentElement.classList.toggle('ios', IOS);
   document.documentElement.classList.toggle('touch', TOUCH);
 
@@ -470,7 +497,13 @@
   /* ============================== loading ============================== */
   // PDF.js ships with the app (pdfjs/, the legacy build that older iPads can run), so PDFs open offline.
   let pdfjsReady = null;
+  // This PDF.js is written in JavaScript that needs Safari 14 or later (iOS 14).
+  const PDFJS_OK = (() => { try { new Function('let a; a?.b; a ||= 1;'); return true; } catch (e) { return false; } })();
   function loadPdfjs() {
+    if (!PDFJS_OK) {
+      return Promise.reject(new Error('This iPad’s ' + (IOS_V_TEXT ? 'iOS ' + IOS_V_TEXT : 'browser') +
+        ' is too old for opening PDFs (that needs iOS 14 or later). Open the .docx or .sss version of the script instead.'));
+    }
     if (!pdfjsReady) {
       pdfjsReady = new Promise((resolve, reject) => {
         const s = document.createElement('script');
@@ -510,6 +543,17 @@
     return SF.parsePdfPages(pages);
   }
 
+  // file.arrayBuffer() and file.text() arrived in Safari 14; older iPads read files with FileReader.
+  function readFileAs(file, kind) {
+    if (kind === 'text' ? file.text : file.arrayBuffer) return kind === 'text' ? file.text() : file.arrayBuffer();
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(r.error || new Error('Could not read that file.'));
+      if (kind === 'text') r.readAsText(file); else r.readAsArrayBuffer(file);
+    });
+  }
+
   let loadSeq = 0;
   async function loadFile(file) {
     const name = file.name, ext = (name.split('.').pop() || '').toLowerCase();
@@ -517,10 +561,10 @@
     setStatus('Opening ' + name + '…');
     let parsed;
     try {
-      if (ext === 'pdf') parsed = await readPdf(await file.arrayBuffer());
-      else if (ext === 'docx') parsed = await SF.parseDocx(await file.arrayBuffer());
+      if (ext === 'pdf') parsed = await readPdf(await readFileAs(file, 'buffer'));
+      else if (ext === 'docx') parsed = await SF.parseDocx(await readFileAs(file, 'buffer'));
       else if (ext === 'doc' || ext === 'pages' || ext === 'rtf') throw new Error('Save it as .docx or PDF first, then open that.');
-      else parsed = SF.parseText(await file.text(), name);
+      else parsed = SF.parseText(await readFileAs(file, 'text'), name);
     } catch (e) {
       if (seq !== loadSeq) return;
       toast(e.message || String(e), 6000);
@@ -858,7 +902,25 @@
   // Apple's recognizer keeps one running transcript per session and rarely marks anything final,
   // so the end of that transcript is followed like the Whisper window (a "snapshot").
   const SR_SNAPSHOT = SAFARI;
-  let srText = '', srCarry = '', srFails = 0;
+  let srText = '', srCarry = '', srFails = 0, listenRun = 0, safariBannerUp = false;
+
+  // On an iPad, only a Safari tab can listen (see IOS_BROWSER).
+  const notSafariTab = () => IOS && (!!IOS_BROWSER || STANDALONE);
+  function safariOnlyText() {
+    return IOS_BROWSER
+      ? IOS_BROWSER + ' on iPad can’t listen: Apple lets only Safari use speech recognition on web pages. To have it follow along, open ' +
+        SITE_ADDR + ' in Safari. Here, the script and the touch buttons still work.'
+      : 'Apple doesn’t let apps opened from the Home Screen listen. Open ' + SITE_ADDR + ' in a Safari tab and use it there.';
+  }
+  function showSafariBanner() { showBanner(safariOnlyText()); safariBannerUp = true; }
+  // Why this device can't listen at all, for the person holding it.
+  function noListenText() {
+    if (IOS_OLD) return 'This iPad has iOS ' + IOS_V_TEXT + ', and listening needs iOS 14.5 or later. ' +
+      'Everything else works: follow along with ▼ Next line and Song ⏭.';
+    if (notSafariTab()) return safariOnlyText();
+    return IOS ? 'Speech recognition isn’t available here. Open Script Follower in Safari.'
+      : 'This browser has no speech recognition. Open Script Follower in Google Chrome or Microsoft Edge.';
+  }
 
   async function startListening() {
     if (!st.script) { toast('Open a script first.'); return; }
@@ -881,7 +943,7 @@
     }
     if (engine === 'chrome' && !SR) {
       st.starting = false;
-      showBanner('This browser has no speech recognition. Open Script Follower in Google Chrome or Microsoft Edge.');
+      if (notSafariTab() && !IOS_OLD) showSafariBanner(); else showBanner(noListenText());
       return;
     }
     st.engine = engine;
@@ -903,7 +965,15 @@
     st.starting = false;
     $('#recBadge').hidden = !(engine === 'local' && settings.recordAudio);
     requestWakeLock();
-    if (IOS && !readJSON('sf.tipAutoLock')) {
+    if (notSafariTab()) {
+      // Try anyway (a future iPadOS may allow it), but say where listening does work: at once in
+      // another browser, where it's known not to work; in a Home Screen app, once nothing is heard.
+      if (IOS_BROWSER) showSafariBanner();
+      else {
+        const run = ++listenRun;
+        setTimeout(() => { if (st.listening && run === listenRun && !st.heardSomething) showSafariBanner(); }, 10000);
+      }
+    } else if (IOS && !readJSON('sf.tipAutoLock')) {
       writeJSON('sf.tipAutoLock', 1);
       showBanner('Tip: so the iPad screen stays on during the show, set Settings → Display & Brightness → Auto-Lock → Never.');
     }
@@ -1069,6 +1139,7 @@
       restartDelay = 250;
       srFails = 0;
       st.heardSomething = true;
+      if (safariBannerUp) { $('#banner').hidden = true; safariBannerUp = false; }   // it can listen here after all
       if (SR_SNAPSHOT) {
         let t = '';
         for (let i = 0; i < e.results.length; i++) t += ' ' + e.results[i][0].transcript;
@@ -1094,11 +1165,11 @@
           // An iPad may refuse to restart listening on its own after a while: ask for a tap.
           if (IOS && st.heardSomething) { needTapToResume(); break; }
           stopListening();
+          if (notSafariTab()) { showSafariBanner(); break; }
           showBanner(!SAFARI ? 'Microphone access is blocked. Click the mic icon at the right end of the address bar, choose Allow, then press Listen.'
             : 'The iPad didn’t allow listening. Check that Dictation is on (Settings → General → Keyboard → Enable Dictation), ' +
               'then tap Listen and choose Allow for the microphone and speech recognition. If you chose Don’t Allow before: ' +
-              'Settings → Safari → Microphone → Ask.' + (STANDALONE && e.error === 'service-not-allowed'
-              ? ' If it still won’t start from the Home Screen icon, open the app’s web page in Safari and use it there.' : ''));
+              'Settings → Safari → Microphone → Ask.');
           break;
         case 'audio-capture':
           if (SR_SNAPSHOT) {
@@ -1290,7 +1361,7 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, ms);
   }
 
-  function showBanner(text) { $('#bannerText').textContent = text; $('#banner').hidden = false; }
+  function showBanner(text) { safariBannerUp = false; $('#bannerText').textContent = text; $('#banner').hidden = false; }
 
   function toggleFullscreen() {
     const d = document, el = d.documentElement;
@@ -1338,6 +1409,7 @@
     $('#findPrev').addEventListener('click', () => doFind(-1));
     $('#findNext').addEventListener('click', () => doFind(1));
     $('#findClose').addEventListener('click', closeFind);
+    if (!('showModal' in document.createElement('dialog'))) dialogStandIn();
     for (const d of document.querySelectorAll('dialog')) {
       d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
     }
@@ -1413,6 +1485,27 @@
     window.addEventListener('resize', () => scrollToCurrent(false));
   }
 
+  // Safari before 15.4 (iPads on iOS 12 to 15.3) has no <dialog>: open and close Settings and Help
+  // by hand, with a dimmed backdrop that closes them when tapped, as a real dialog's does.
+  function dialogStandIn() {
+    const back = document.createElement('div');
+    back.id = 'dlgBack';
+    back.hidden = true;
+    document.body.appendChild(back);
+    const openOnes = () => [].slice.call(document.querySelectorAll('dialog[open]'));
+    for (const d of document.querySelectorAll('dialog')) {
+      d.classList.add('pf');
+      d.showModal = () => { d.setAttribute('open', ''); back.hidden = false; };
+      d.close = () => {
+        if (!d.hasAttribute('open')) return;
+        d.removeAttribute('open');
+        back.hidden = !openOnes().length;
+      };
+    }
+    back.addEventListener('click', () => openOnes().forEach((d) => d.close()));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') openOnes().forEach((d) => d.close()); });
+  }
+
   function setupForDevice() {
     if (TOUCH) {
       $('#welcomeHint').innerHTML = 'Pick it from the Files app.<br>.sss / .docx sound scripts · PDF · Markdown · plain text';
@@ -1421,12 +1514,17 @@
     if (IOS) {
       $('#helpIpad').hidden = false;
       $('#fileInput').removeAttribute('accept');   // the iPad's picker greys out unusual types such as .sss
-      if (!STANDALONE) {
-        const h = $('#installHint');
-        h.innerHTML = 'To install it: tap Safari’s <b>Share</b> button, then <b>Add to Home Screen</b>. ' +
-          'It then opens from the Home Screen and works without internet.';
-        h.hidden = false;
-      }
+      const h = $('#installHint');
+      h.innerHTML = IOS_OLD && !SR
+        ? 'This iPad has iOS ' + esc(IOS_V_TEXT) + ', which can’t listen (that needs iOS 14.5 or later).<br>' +
+          'Follow along with the buttons at the bottom: <b>▼ Next line</b> and <b>Song ⏭&#xFE0E;</b>.'
+        : IOS_BROWSER
+        ? '<b>To have it listen, open ' + esc(SITE_ADDR) + ' in Safari.</b><br>' + esc(IOS_BROWSER) + ' on iPad can’t use speech recognition.'
+        : STANDALONE
+          ? 'If listening doesn’t work from this Home Screen icon, open ' + esc(SITE_ADDR) + ' in a Safari tab instead.'
+          : 'Use it here in Safari: on iPad, Apple doesn’t let Chrome or Home Screen icons listen.<br>' +
+            'Add a bookmark to find it again. After this visit it also opens without internet.';
+      h.hidden = false;
     }
     const el = document.documentElement;
     $('#fsBtn').hidden = STANDALONE || !(el.requestFullscreen || el.webkitRequestFullscreen);
@@ -1445,9 +1543,9 @@
     st.hasLocal = !!info;
     configureEngineUI();
     syncSettingsForm();
-    if (!st.hasLocal && !SR) {
-      showBanner(IOS ? 'Speech recognition isn’t available in this browser. Open Script Follower in Safari.'
-        : 'This browser has no speech recognition. Open Script Follower in Google Chrome or Microsoft Edge.');
+    // (An iPad too old to listen says so on the welcome screen, and again if Listen is tapped.)
+    if (!st.hasLocal && !SR && !IOS_OLD) {
+      if (notSafariTab()) showSafariBanner(); else showBanner(noListenText());
     }
   });
   // Installed copies (served over https, e.g. on an iPad) keep themselves offline with a service worker.
