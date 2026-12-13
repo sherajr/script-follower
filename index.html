@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Script Follower">
+<meta name="theme-color" content="#14181d">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Script Follower</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2311151a'/%3E%3Crect x='14' y='14' width='36' height='5' rx='2' fill='%236b7280'/%3E%3Crect x='14' y='27' width='36' height='8' rx='2' fill='%23ffcc40'/%3E%3Crect x='14' y='43' width='26' height='5' rx='2' fill='%23e5e7eb'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0c0e11; --panel: #14181d; --panel2: #1b2027; --rule: #262c34;
+    --text: #e9e7e2; --dim: #9aa3ad; --faint: #646d78;
+    --accent: #ffcc40; --accent-bg: rgba(255, 204, 64, 0.09);
+    --who: #8fc1ff; --blue: #c9daf8; --orange: #feb76c;
+    --green: #4ade80; --amber: #fbbf24; --red: #f87171;
+    --fs: 30px; --width: 1000px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  kbd { font-family: Consolas, monospace; font-size: 0.85em; background: var(--panel2); border: 1px solid var(--rule);
+    border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+
+  #app { display: flex; flex-direction: column; height: 100%; }
+  @supports (height: 100dvh) { #app { height: 100dvh; } }
+  html { touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  html.ios body { position: fixed; inset: 0; }   /* stops the whole page rubber-banding on iPad */
+
+  /* ---------- top bar ---------- */
+  #bar { flex: none; display: flex; align-items: center; gap: 14px; padding: 7px 12px; background: var(--panel);
+    border-bottom: 1px solid var(--rule); font-size: 14px; min-height: 52px;
+    padding-top: max(7px, env(safe-area-inset-top)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .listen { display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 11px; border-radius: 8px;
+    background: var(--panel2); border: 1px solid var(--rule); cursor: pointer; font-weight: 600; white-space: nowrap; }
+  @media (hover: hover) { .listen:hover { border-color: #3a424d; } }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--faint); flex: none; }
+  .listen.on { background: #10261a; border-color: #1f5132; }
+  .listen.on .dot { background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+  .listen.quiet .dot { background: var(--amber); animation: none; }
+  .listen.err .dot { background: var(--red); animation: none; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .55); } 50% { box-shadow: 0 0 0 5px rgba(74, 222, 128, 0); } }
+  #meter { width: 54px; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; flex: none; }
+  #meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3fae6a, #d8c53a 75%, #e0573f); transition: width 60ms linear; }
+  #status { color: var(--dim); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+  #status.warn { color: var(--amber); }
+  #status.bad { color: var(--red); }
+  #where { flex: 1; min-width: 0; display: flex; gap: 10px; align-items: baseline; justify-content: center; white-space: nowrap; overflow: hidden; }
+  #sceneLbl { font-weight: 700; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; }
+  #lineLbl { color: var(--faint); font-variant-numeric: tabular-nums; }
+  #cue { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 7px; background: var(--panel2);
+    border: 1px solid var(--rule); max-width: 38vw; min-width: 0; white-space: nowrap; }
+  #cue .k { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--faint); }
+  #cueText { font-weight: 700; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #cueDist { color: var(--dim); font-size: 12.5px; }
+  #cue.standby { background: #3a2c07; border-color: #8a6a12; }
+  #cue.standby .k, #cue.standby #cueDist { color: var(--amber); }
+  #cue.go { background: #0f3320; border-color: #237a47; }
+  #cue.go .k { color: var(--green); }
+  .tools { display: flex; gap: 4px; }
+  .tools button { background: none; border: 1px solid transparent; border-radius: 6px; padding: 6px 9px; cursor: pointer; color: var(--dim); }
+  @media (hover: hover) { .tools button:hover { background: var(--panel2); border-color: var(--rule); color: var(--text); } }
+
+  #banner { flex: none; padding: 9px 16px; background: #3a1d12; color: #ffd7c2; border-bottom: 1px solid #6b3420; font-size: 14px;
+    display: flex; gap: 12px; align-items: center; }
+  #banner button { margin-left: auto; background: none; border: 1px solid #8a4a30; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+
+  /* ---------- script ---------- */
+  #scroller { flex: 1; overflow-y: auto; position: relative; }
+  #scroller::-webkit-scrollbar { width: 12px; }
+  #scroller::-webkit-scrollbar-thumb { background: #262c34; border-radius: 6px; border: 3px solid var(--bg); }
+  #script { max-width: var(--width); margin: 0 auto; padding: 45vh 28px 75vh; font-size: var(--fs); line-height: 1.38; }
+  .ln { padding: 1px 14px; border-left: 5px solid transparent; border-radius: 3px; cursor: pointer; transition: opacity .25s; overflow-wrap: anywhere; }
+  @media (hover: hover) { .ln:hover { background: rgba(255, 255, 255, 0.035); } }
+  .ln.past { opacity: .36; }
+  .ln.past:has(+ .ln.current) { opacity: .8; }
+  .ln.current { background: var(--accent-bg); border-left-color: var(--accent); opacity: 1; }
+  /* the next spoken line, marked ahead of time; "lead" = the current line is nearly done */
+  .ln.upnext { border-left-color: rgba(143, 193, 255, .35); position: relative; }
+  .ln.upnext::before { content: 'NEXT'; position: absolute; left: -64px; top: .5em; font-size: 11px; font-weight: 800;
+    letter-spacing: .1em; color: rgba(143, 193, 255, .5); font-style: normal; }
+  .ln.upnext.lead { background: rgba(143, 193, 255, .10); border-left-color: #8fc1ff; }
+  .ln.upnext.lead::before { color: #8fc1ff; }
+  .t-speaker.upnext-who { color: #d4e7ff; }
+  #recBadge { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--red); white-space: nowrap; cursor: help; }
+  .w.said { color: var(--accent); }
+  .t-dialogue .who { font-weight: 700; color: var(--who); font-size: .68em; letter-spacing: .05em; margin-right: .45em; }
+  .t-speaker { margin-top: .75em; font-weight: 700; font-size: .6em; letter-spacing: .07em; color: var(--who); }
+  .t-speaker::before { content: '@ '; color: var(--faint); }
+  .t-music { background: #f1f1f1; color: #000; font-weight: 800; font-size: .66em; letter-spacing: .03em;
+    padding: 6px 14px; margin: 1.1em 0 .5em; border-left-color: #f1f1f1; }
+  .t-music.past { opacity: .45; }
+  .t-music.current { border-left-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+  .t-sfx { text-align: right; margin: .25em 0; }
+  .t-sfx .chip { display: inline-block; background: var(--blue); color: #0d1b33; font-size: .54em; font-weight: 600;
+    padding: 3px 11px; border-radius: 3px; text-align: left; }
+  .t-dca { background: var(--orange); color: #000; font-weight: 800; font-size: .8em; margin: .6em 0; border-left-color: var(--orange); }
+  .t-scene { text-align: center; font-weight: 700; font-size: .66em; letter-spacing: .14em; color: var(--dim);
+    margin: 1.8em 0 .7em; padding-top: .8em; border-top: 1px solid var(--rule); border-radius: 0; }
+  .t-heading { font-weight: 700; font-size: .72em; color: var(--dim); margin-top: 1.2em; letter-spacing: .03em; }
+  .t-direction { color: var(--dim); font-style: italic; font-size: .6em; margin: .2em 0; }
+  .t-tech { color: var(--faint); font-size: .48em; font-family: Consolas, "Cascadia Mono", monospace; }
+  .t-note { color: var(--faint); font-size: .5em; }
+  .t-title { text-align: center; color: var(--dim); font-weight: 700; font-size: .75em; }
+  .t-page { text-align: right; color: var(--faint); font-size: .42em; }
+  body.hide-dir .t-direction, body.hide-dir .t-note, body.hide-tech .t-tech { display: none; }
+  .simul { display: flex; gap: 22px; }
+  .simul > .col { flex: 1; min-width: 0; }
+  .ln.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { background: rgba(143, 193, 255, .35); } 100% { background: transparent; } }
+
+  /* ---------- bottom: what the mic heard ---------- */
+  #heard { flex: none; display: flex; align-items: center; gap: 12px; padding: 7px 14px; background: var(--panel);
+    border-top: 1px solid var(--rule); font-size: 15px; min-height: 38px;
+    padding-bottom: max(7px, env(safe-area-inset-bottom)); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  #heard .k { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--faint); flex: none; }
+  #heardText { flex: 1; min-width: 0; display: flex; justify-content: flex-end; overflow: hidden; white-space: nowrap; gap: .35em; }
+  #heardFinal { color: var(--dim); }
+  #heardInterim { color: var(--faint); font-style: italic; }
+  #matchInfo { flex: none; font-size: 12.5px; color: var(--faint); min-width: 120px; text-align: right; }
+  #matchInfo.ok { color: var(--green); }
+  #matchInfo.lost { color: var(--amber); }
+
+  /* ---------- touch buttons (iPad) ---------- */
+  #touchBar { flex: none; display: flex; gap: 8px; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--rule);
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  #touchBar button { flex: 1; min-height: 50px; background: var(--panel2); border: 1px solid var(--rule); border-radius: 10px;
+    font-size: 17px; font-weight: 600; color: var(--text); -webkit-user-select: none; user-select: none; padding: 0 6px; }
+  #touchBar button:active { background: #2a313b; }
+  #touchBar .next { flex: 1.6; background: #1d2a3d; border-color: #33507a; }
+  #touchBar .next:active { background: #284066; }
+  #touchBar .live { flex: .9; color: var(--accent); }
+  .tools .ico { display: none; }
+  @media (max-width: 980px) {
+    #bar { gap: 9px; }
+    #lineLbl, #meter { display: none; }
+    #status { max-width: 150px; }
+    #cue { max-width: 36vw; }
+    .tools button { padding: 6px 7px; }
+    .tools .lbl { display: none; }
+    .tools .ico { display: inline; }
+  }
+  @media (max-width: 720px) { #where { display: none; } #cue { max-width: 46vw; } }
+  @media (max-width: 980px) { #status.routine { display: none; } }   /* the Listen button already says it */
+  /* room on the left for the NEXT tag when the column fills the screen (iPad) */
+  @media (max-width: 1160px) { #script { padding-left: 62px; padding-right: 18px; } .ln.upnext::before { left: -54px; } }
+  html.touch #script { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html.touch #backPill kbd, html.touch .keyhint { display: none; }
+  #findBox button { background: var(--panel2); border: 1px solid var(--rule); border-radius: 6px; color: var(--text); min-width: 40px; min-height: 36px; }
+  body.no-chrome #bar, body.no-chrome #heard, body.no-chrome #touchBar { display: none; }
+  #miniDot { position: fixed; top: 10px; right: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--faint); z-index: 5; }
+  #miniDot.on { background: var(--green); }
+  #miniDot.lost { background: var(--amber); }
+
+  /* ---------- overlays ---------- */
+  #backPill { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 6; background: var(--accent); color: #1a1400;
+    border: none; border-radius: 999px; padding: 9px 18px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  #backPill kbd { background: rgba(0,0,0,.12); border-color: rgba(0,0,0,.2); color: inherit; }
+  #findBox { position: fixed; top: 62px; right: 18px; z-index: 7; display: flex; align-items: center; gap: 8px; background: var(--panel);
+    border: 1px solid var(--rule); border-radius: 10px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #findInput { width: 380px; background: var(--bg); color: var(--text); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 10px; font-size: 15px; outline: none; }
+  #findInput:focus { border-color: #4a5563; }
+  #findCount { color: var(--faint); font-size: 13px; min-width: 60px; }
+  #toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 9; background: var(--panel2); border: 1px solid var(--rule);
+    padding: 10px 18px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 15px; max-width: 80vw; }
+  #welcome { position: fixed; inset: 52px 0 38px; display: grid; place-items: center; background: var(--bg); z-index: 4;
+    top: calc(52px + env(safe-area-inset-top)); overflow: auto; }
+  html.touch #backPill { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  #welcome .card { text-align: center; max-width: 560px; padding: 20px; }
+  #welcome h1 { font-size: 34px; margin: 0 0 10px; letter-spacing: -.01em; }
+  #welcome p { color: var(--dim); font-size: 17px; line-height: 1.5; }
+  #welcome .small { font-size: 14px; color: var(--faint); }
+  .primary { background: var(--accent); color: #1a1400; border: none; border-radius: 9px; padding: 12px 26px; font-weight: 700; font-size: 17px; cursor: pointer; margin: 10px 0; }
+  @media (hover: hover) { .primary:hover { filter: brightness(1.06); } }
+  #dropHint { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(12, 14, 17, .85);
+    border: 3px dashed var(--accent); font-size: 28px; font-weight: 700; color: var(--accent); pointer-events: none; }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: 12px; padding: 0; width: min(560px, 92vw);
+    box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  dialog::backdrop { background: rgba(0, 0, 0, .55); }
+  dialog header { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--rule); }
+  dialog header h2 { margin: 0; font-size: 17px; }
+  dialog header button { margin-left: auto; background: none; border: none; color: var(--dim); font-size: 20px; cursor: pointer; }
+  dialog .body { padding: 8px 18px 18px; font-size: 14.5px; max-height: 72vh; overflow: auto; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid #1f242b; }
+  .row:last-child { border-bottom: none; }
+  .row label { flex: 1; }
+  .row label small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+  .row select, .row input[type=range] { width: 180px; }
+  .row select { background: var(--bg); color: var(--text); border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  .row output { width: 56px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .ghost { background: none; border: 1px solid var(--rule); border-radius: 7px; padding: 7px 12px; cursor: pointer; color: var(--dim); }
+  @media (hover: hover) { .ghost:hover { color: var(--text); border-color: #3a424d; } }
+  .keys { width: 100%; border-collapse: collapse; }
+  .keys td { padding: 5px 4px; border-bottom: 1px solid #1f242b; vertical-align: top; }
+  .keys td:first-child { white-space: nowrap; width: 150px; }
+  .help h3 { font-size: 14px; margin: 16px 0 6px; color: var(--dim); letter-spacing: .04em; text-transform: uppercase; }
+  .help p, .help li { color: var(--dim); line-height: 1.5; }
+  .help ul { padding-left: 20px; margin: 4px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="listenBtn" class="listen" title="Start / stop listening (Space)"><span class="dot"></span><span id="listenLbl">Listen</span></button>
+    <div id="meter" title="Microphone level"><i></i></div>
+    <div id="status">Paused</div>
+    <span id="recBadge" hidden title="This run (audio + what was heard + your clicks) is being saved in the app's sessions folder for tuning. Turn it off in Settings.">● REC</span>
+    <div id="where"><span id="sceneLbl"></span><span id="lineLbl"></span></div>
+    <div id="cue" title="Next sound / music cue"><span class="k" id="cueKey">NEXT</span><span id="cueText">—</span><span id="cueDist"></span></div>
+    <div class="tools">
+      <button id="findBtn" title="Find text and jump there (Ctrl+F)"><span class="lbl">Find</span><span class="ico">Find</span></button>
+      <button id="openBtn" title="Open a script (O)"><span class="lbl">Open</span><span class="ico">Open</span></button>
+      <button id="smallerBtn" title="Smaller text (−)">A−</button>
+      <button id="biggerBtn" title="Bigger text (+)">A+</button>
+      <button id="settingsBtn" title="Settings"><span class="lbl">Settings</span><span class="ico">⚙&#xFE0E;</span></button>
+      <button id="helpBtn" title="Help and shortcuts (?)">?</button>
+      <button id="fsBtn" title="Fullscreen (F)">⛶</button>
+    </div>
+  </header>
+  <div id="banner" hidden><span id="bannerText"></span><button id="bannerClose">Dismiss</button></div>
+  <main id="scroller"><div id="script"></div></main>
+  <nav id="touchBar" hidden>
+    <button data-act="prevSong" title="Back to the previous song">⏮&#xFE0E; Song</button>
+    <button data-act="prev" title="Previous line">▲ Line</button>
+    <button data-act="next" class="next" title="Next line">▼ Next line</button>
+    <button data-act="nextSong" title="Ahead to the next song">Song ⏭&#xFE0E;</button>
+    <button data-act="live" class="live" title="Back to the live line">◉ Live</button>
+  </nav>
+  <footer id="heard">
+    <span class="k">HEARD</span>
+    <span id="heardText"><span id="heardFinal"></span><span id="heardInterim"></span></span>
+    <span id="matchInfo"></span>
+  </footer>
+</div>
+
+<div id="miniDot" hidden></div>
+<button id="backPill" hidden>↩ Back to live line <kbd>Enter</kbd></button>
+<div id="findBox" hidden><input id="findInput" placeholder="Find words, then Enter to jump (Shift+Enter: previous, Esc: close)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"><span id="findCount"></span><button id="findPrev" title="Previous match">▲</button><button id="findNext" title="Next match">▼</button><button id="findClose" title="Close">×</button></div>
+<div id="toast" hidden></div>
+<div id="dropHint" hidden>Drop the script to open it</div>
+
+<div id="welcome">
+  <div class="card">
+    <h1>Script Follower</h1>
+    <p>Open a script and press <b>Listen</b>. The script scrolls along as the mic hears the lines, and the next sound cue stays in the top bar.</p>
+    <button id="welcomeOpen" class="primary">Open a script…</button>
+    <p class="small" id="welcomeHint">or drag a file onto this window<br>.sss / .docx sound scripts · PDF · Markdown · plain text</p>
+    <p class="small" id="installHint" hidden></p>
+  </div>
+</div>
+
+<dialog id="settingsDlg">
+  <header><h2>Settings</h2><button data-close aria-label="Close">×</button></header>
+  <div class="body">
+    <div class="row"><label for="sFont">Text size</label><input type="range" id="sFont" min="16" max="72" step="1"><output id="oFont"></output></div>
+    <div class="row"><label for="sAnchor">Current line position<small>How far down the screen the live line sits</small></label><input type="range" id="sAnchor" min="15" max="60" step="1"><output id="oAnchor"></output></div>
+    <div class="row"><label for="sWidth">Column width</label><input type="range" id="sWidth" min="600" max="2000" step="50"><output id="oWidth"></output></div>
+    <div class="row"><label for="sDir">Show stage directions and notes</label><input type="checkbox" id="sDir"></div>
+    <div class="row"><label for="sTech">Show lighting / projection / spot lines<small>Director's-script LX, P#, SPOT lines</small></label><input type="checkbox" id="sTech"></div>
+    <div class="row"><label for="sMin">Evidence needed to move<small>Cautious waits for more matching words before jumping ahead. Try it if the page ever jumps to the wrong spot.</small></label>
+      <select id="sMin"><option value="3">Balanced</option><option value="4">Cautious</option></select></div>
+    <div class="row"><label for="sAhead">Jump range<small>How far ahead it will look for the line it hears</small></label>
+      <select id="sAhead"><option value="150">Short (~1 page)</option><option value="400">Normal (~3 pages)</option><option value="900">Long (~7 pages)</option></select></div>
+    <div class="row"><label for="sLang">Speech language</label>
+      <select id="sLang">
+        <option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="en-CA">English (Canada)</option>
+        <option value="en-AU">English (Australia)</option><option value="en-IN">English (India)</option><option value="es-US">Spanish (US)</option>
+        <option value="es-ES">Spanish (Spain)</option><option value="fr-FR">French</option><option value="de-DE">German</option>
+      </select></div>
+    <div class="row"><label for="sEngine">Speech engine<small id="engineInfo">“On this computer” runs Whisper locally: works offline and copes with music far better.</small></label>
+      <select id="sEngine"><option value="local">On this computer (Whisper)</option><option value="chrome">Chrome online (Google)</option></select></div>
+    <div class="row" id="rowMic"><label for="sMic">Microphone<small>For the on-this-computer engine. Chrome’s engine always uses the Windows default input.</small></label>
+      <select id="sMic"><option value="">Windows default</option></select></div>
+    <div class="row" id="rowRec"><label for="sRec">Save each run for tuning<small>Keeps the audio, what was heard and your clicks in the app’s <i>sessions</i> folder, so the follower can be tuned to your shows.</small></label><input type="checkbox" id="sRec"></div>
+    <div class="row"><label for="sTouch">Touch buttons<small>Big buttons along the bottom: previous / next line, previous / next song, back to the live line.</small></label><input type="checkbox" id="sTouch"></div>
+    <div class="row"><label>Saved script<small>The last script and your place in it reload automatically.</small></label><button class="ghost" id="forgetBtn">Forget it</button></div>
+  </div>
+</dialog>
+
+<dialog id="helpDlg">
+  <header><h2>How to use it</h2><button data-close aria-label="Close">×</button></header>
+  <div class="body help">
+    <div id="helpTouch" hidden>
+      <h3>Touch</h3>
+      <table class="keys">
+        <tr><td>Tap <b>Listen</b></td><td>Start / stop listening</td></tr>
+        <tr><td>Tap a line or word</td><td>Put the live position there</td></tr>
+        <tr><td><b>▼ Next line</b> <b>▲ Line</b></td><td>Nudge one spoken line forward / back</td></tr>
+        <tr><td><b>Song ⏭&#xFE0E;</b> <b>⏮&#xFE0E; Song</b></td><td>Jump to the next / previous music cue</td></tr>
+        <tr><td><b>◉ Live</b></td><td>Snap back to the live line after scrolling with your finger</td></tr>
+        <tr><td><b>A−</b> <b>A+</b></td><td>Text size</td></tr>
+      </table>
+    </div>
+    <h3>Keys</h3>
+    <table class="keys">
+      <tr><td><kbd>Space</kbd></td><td>Start / stop listening</td></tr>
+      <tr><td><kbd>↓</kbd> <kbd>↑</kbd></td><td>Next / previous spoken line (manual nudge)</td></tr>
+      <tr><td><kbd>PgDn</kbd> <kbd>PgUp</kbd></td><td>Forward / back 8 lines</td></tr>
+      <tr><td><kbd>]</kbd> <kbd>[</kbd></td><td>Jump to the next / previous music cue (start of a song)</td></tr>
+      <tr><td>Click a line or word</td><td>Set the live position there</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd> or <kbd>/</kbd></td><td>Find words and jump there</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Snap back to the live line after scrolling with the mouse</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Fullscreen</td></tr>
+      <tr><td><kbd>H</kbd></td><td>Hide / show the top and bottom bars</td></tr>
+      <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>Text size</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Show / hide stage directions</td></tr>
+      <tr><td><kbd>O</kbd></td><td>Open another script</td></tr>
+    </table>
+    <h3>Tips</h3>
+    <ul>
+      <li>The yellow bar is the live line. Words turn yellow as they're heard.</li>
+      <li><b>HEARD</b> at the bottom shows what the speech engine is getting. If it's empty, the mic isn't hearing the stage.</li>
+      <li>The top bar always shows the <b>next sound or music cue</b>. It turns amber (standby) when the cue is right after the current line, and green when it has just passed.</li>
+      <li>Songs are the hardest part: lyrics over a band track are hard for speech recognition. Expect to nudge with <kbd>↓</kbd> or <kbd>]</kbd> during numbers. It catches up on its own when dialogue resumes.</li>
+      <li>If it ever loses its place, it searches the whole script after a few unmatched lines. You can also just click the line where the actors are.</li>
+      <li>Scrolling with the mouse wheel lets you look ahead. It snaps back after 10 seconds, or when you press <kbd>Enter</kbd>.</li>
+      <li id="helpEngine">Speech recognition runs through Chrome/Edge's online service, so the laptop needs internet while listening.</li>
+    </ul>
+    <div id="helpIpad" hidden>
+      <h3>On the iPad</h3>
+      <ul>
+        <li>Listening uses Apple's dictation. Turn it on in <b>Settings → General → Keyboard → Enable Dictation</b>, and allow the microphone and speech recognition when asked.</li>
+        <li>Apple's dictation often needs internet (older iPads send the audio to Apple). If listening stops with a network message, check Wi-Fi.</li>
+        <li>So the screen stays on: <b>Settings → Display &amp; Brightness → Auto-Lock → Never</b> for the show.</li>
+        <li>Dictation catches spoken lines much better than songs. During numbers, use <b>Song ⏭&#xFE0E;</b> and <b>▼ Next line</b>.</li>
+        <li>Scripts open from the Files app. Save them there first (email them to yourself, or use iCloud Drive, Google Drive or OneDrive).</li>
+        <li>Everything else works with no internet once the app is installed on the Home Screen.</li>
+      </ul>
+    </div>
+  </div>
+</dialog>
+
+<input type="file" id="fileInput" accept=".sss,.docx,.pdf,.md,.markdown,.txt,.text,.fountain" hidden>
+
+<script src="core.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const now = () => performance.now();
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+  const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+
+  // Where we're running: the laptop (served by follower_server on localhost) or an iPad / other browser.
+  const UA = navigator.userAgent;
+  const IOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const SAFARI = IOS || (/Safari\//.test(UA) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(UA));
+  const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches ||
+    matchMedia('(display-mode: fullscreen)').matches;
+  const TOUCH = IOS || matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const ON_LAPTOP = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  document.documentElement.classList.toggle('ios', IOS);
+  document.documentElement.classList.toggle('touch', TOUCH);
+
+  const DEFAULTS = { fontSize: 30, anchor: 33, width: 1000, showDirections: true, showTech: true, minWords: 3, ahead: 400, lang: 'en-US',
+    engine: 'local', micId: '', recordAudio: true, touchButtons: null };
+  const settings = Object.assign({}, DEFAULTS, readJSON('sf.settings') || {});
+  settings.minWords = clamp(+settings.minWords || 3, 3, 4);
+  if (typeof settings.touchButtons !== 'boolean') settings.touchButtons = TOUCH;
+  const CUE_TYPES = new Set(['music', 'sfx', 'dca']);
+
+  const st = {
+    script: null, name: '', follower: null, lineEls: [], wordEls: [],
+    curLine: -1, pos: -1, detachedUntil: 0, detachTimer: 0, upNext: -1, upNextWho: -1, lead: false, engine: '', hasLocal: false,
+    needTap: false, heardSomething: false,
+    listening: false, lastResultAt: 0, heardWords: [], findFrom: null,
+  };
+
+  /* ============================== settings ============================== */
+  function applySettings() {
+    const r = document.documentElement.style;
+    r.setProperty('--fs', settings.fontSize + 'px');
+    r.setProperty('--width', settings.width >= 2000 ? '100%' : settings.width + 'px');
+    document.body.classList.toggle('hide-dir', !settings.showDirections);
+    document.body.classList.toggle('hide-tech', !settings.showTech);
+    $('#touchBar').hidden = !settings.touchButtons;
+    if (st.follower) st.follower.setOptions({ minWords: +settings.minWords, ahead: +settings.ahead });
+    writeJSON('sf.settings', settings);
+  }
+
+  function syncSettingsForm() {
+    $('#sFont').value = settings.fontSize; $('#oFont').textContent = settings.fontSize + 'px';
+    $('#sAnchor').value = settings.anchor; $('#oAnchor').textContent = settings.anchor + '%';
+    $('#sWidth').value = settings.width; $('#oWidth').textContent = settings.width >= 2000 ? 'full' : settings.width;
+    $('#sDir').checked = settings.showDirections;
+    $('#sTech').checked = settings.showTech;
+    $('#sMin').value = String(settings.minWords);
+    $('#sAhead').value = String(settings.ahead);
+    $('#sLang').value = settings.lang;
+    $('#sEngine').value = effectiveEngine();
+    $('#sRec').checked = settings.recordAudio;
+    $('#sTouch').checked = !!settings.touchButtons;
+  }
+
+  // The Whisper engine exists only on the laptop. Anywhere else (an iPad) the browser's own
+  // speech recognition is the only choice: Apple's dictation in Safari, Google's in Chrome.
+  const BUILTIN_NAME = SAFARI ? 'Apple dictation (built in)' : 'Chrome online (Google)';
+  const effectiveEngine = () => (st.hasLocal || ON_LAPTOP ? settings.engine : 'chrome');
+  function configureEngineUI() {
+    const sel = $('#sEngine');
+    sel.querySelector('option[value="chrome"]').textContent = BUILTIN_NAME;
+    const lo = sel.querySelector('option[value="local"]');
+    if (lo && !st.hasLocal && !ON_LAPTOP) lo.remove();
+    $('#rowMic').hidden = $('#rowRec').hidden = !st.hasLocal;
+    $('#meter').hidden = SAFARI && !st.hasLocal;   // Apple's recognizer can't share the mic with a level meter
+    $('#helpEngine').textContent = st.hasLocal
+      ? 'Listening runs on this computer (Whisper): no internet needed, and it copes with music and singing.'
+      : SAFARI ? 'Listening uses Apple’s dictation, which mostly catches spoken lines. During songs, nudge along with the buttons.'
+        : 'Speech recognition runs through Chrome/Edge’s online service, so it needs internet while listening.';
+  }
+
+  // Fill the microphone list and show whether the local engine is running.
+  async function refreshDeviceSettings() {
+    const sel = $('#sMic');
+    if (st.hasLocal) try {
+      const devs = (await navigator.mediaDevices.enumerateDevices())
+        .filter((d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      sel.innerHTML = '<option value="">Windows default</option>' +
+        devs.map((d) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Microphone (press Listen once to see names)')}</option>`).join('');
+      sel.value = settings.micId || '';
+      if (sel.value !== (settings.micId || '')) sel.value = '';
+    } catch { /* no device access yet */ }
+    const info = await checkLocal();
+    $('#engineInfo').textContent = info
+      ? (info.ready ? `Running here: Whisper ${info.model} on ${info.device === 'cuda' ? 'the graphics card' : 'the CPU'}.`
+        : info.error || 'Starting up (loading the speech model)…')
+      : ON_LAPTOP ? 'The on-this-computer engine is not running. Start the app with “Start Script Follower.bat” to use it.'
+        : SAFARI ? 'Apple’s dictation must be on: Settings → General → Keyboard → Enable Dictation. Older iPads need internet for it.'
+          : 'Uses the browser’s online speech service, so it needs internet while listening.';
+  }
+
+  function bindSettings() {
+    const on = (id, fn, ev = 'input') => $(id).addEventListener(ev, (e) => { fn(e.target); applySettings(); syncSettingsForm(); });
+    on('#sFont', (t) => { settings.fontSize = +t.value; requestAnimationFrame(() => scrollToCurrent(false)); });
+    on('#sAnchor', (t) => { settings.anchor = +t.value; scrollToCurrent(false); });
+    on('#sWidth', (t) => { settings.width = +t.value; requestAnimationFrame(() => scrollToCurrent(false)); });
+    on('#sDir', (t) => { settings.showDirections = t.checked; requestAnimationFrame(() => scrollToCurrent(false)); }, 'change');
+    on('#sTech', (t) => { settings.showTech = t.checked; requestAnimationFrame(() => scrollToCurrent(false)); }, 'change');
+    on('#sMin', (t) => { settings.minWords = +t.value; }, 'change');
+    on('#sAhead', (t) => { settings.ahead = +t.value; }, 'change');
+    on('#sLang', (t) => { settings.lang = t.value; if (st.listening) { stopListening(); startListening(); } }, 'change');
+    on('#sEngine', (t) => { settings.engine = t.value; if (st.listening) { stopListening(); startListening(); } }, 'change');
+    on('#sMic', (t) => { settings.micId = t.value; if (st.listening && st.engine === 'local') { stopListening(); startListening(); } }, 'change');
+    on('#sRec', (t) => { settings.recordAudio = t.checked; if (st.listening) toast('Takes effect the next time you press Listen.'); }, 'change');
+    on('#sTouch', (t) => { settings.touchButtons = t.checked; requestAnimationFrame(() => scrollToCurrent(false)); }, 'change');
+    $('#forgetBtn').addEventListener('click', () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('sf.pos:') || k === 'sf.script') localStorage.removeItem(k);
+      toast('Saved script forgotten. The current one stays open until you reload.');
+    });
+  }
+
+  function fontStep(d) {
+    settings.fontSize = clamp(settings.fontSize + d, 16, 72);
+    applySettings(); syncSettingsForm();
+    requestAnimationFrame(() => scrollToCurrent(false));
+  }
+
+  /* ============================== loading ============================== */
+  // PDF.js ships with the app (pdfjs/, the legacy build that older iPads can run), so PDFs open offline.
+  let pdfjsReady = null;
+  function loadPdfjs() {
+    if (!pdfjsReady) {
+      pdfjsReady = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'pdfjs/pdf.min.js';
+        s.onload = () => {
+          const lib = window.pdfjsLib;
+          if (!lib) { reject(new Error('The PDF reader did not load.')); return; }
+          lib.GlobalWorkerOptions.workerSrc = 'pdfjs/pdf.worker.min.js';
+          resolve(lib);
+        };
+        s.onerror = () => { pdfjsReady = null; reject(new Error('The PDF reader could not be loaded. Use a .docx or text version of the script.')); };
+        document.head.appendChild(s);
+      });
+    }
+    return pdfjsReady;
+  }
+
+  async function readPdf(buf) {
+    const pdfjs = await loadPdfjs();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+    const pages = [];
+    let chars = 0;
+    for (let p = 1; p <= doc.numPages; p++) {
+      setStatus(`Reading PDF page ${p} of ${doc.numPages}…`);
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      const items = tc.items.filter((it) => typeof it.str === 'string').map((it) => ({
+        str: it.str, x: it.transform[4], y: it.transform[5], w: it.width,
+        h: it.height || Math.hypot(it.transform[2], it.transform[3]),
+      }));
+      for (const it of items) chars += it.str.trim().length;
+      pages.push(items);
+    }
+    if (chars < doc.numPages * 25) {
+      throw new Error('This PDF has no readable text (it looks scanned). Run OCR on it first, or use a .docx / .sss version of the script.');
+    }
+    return SF.parsePdfPages(pages);
+  }
+
+  let loadSeq = 0;
+  async function loadFile(file) {
+    const name = file.name, ext = (name.split('.').pop() || '').toLowerCase();
+    const seq = ++loadSeq;
+    setStatus('Opening ' + name + '…');
+    let parsed;
+    try {
+      if (ext === 'pdf') parsed = await readPdf(await file.arrayBuffer());
+      else if (ext === 'docx') parsed = await SF.parseDocx(await file.arrayBuffer());
+      else if (ext === 'doc' || ext === 'pages' || ext === 'rtf') throw new Error('Save it as .docx or PDF first, then open that.');
+      else parsed = SF.parseText(await file.text(), name);
+    } catch (e) {
+      if (seq !== loadSeq) return;
+      toast(e.message || String(e), 6000);
+      setStatus(st.listening ? 'Listening' : 'Paused');
+      return;
+    }
+    if (seq !== loadSeq) return;   // another file was picked while this one was still opening
+    if (!parsed.lines.some((l) => l.type === 'dialogue')) {
+      toast('No script lines found in ' + name + '.', 6000);
+      setStatus(st.listening ? 'Listening' : 'Paused');
+      return;
+    }
+    openScript(name, parsed, true);
+    setStatus(st.listening ? 'Listening' : 'Paused');
+    const n = parsed.lines.filter((l) => l.type === 'dialogue').length;
+    const c = parsed.lines.filter((l) => CUE_TYPES.has(l.type)).length;
+    toast(`Opened ${name}: ${n} lines, ${c} cues (${parsed.format}).`);
+  }
+
+  const scriptKey = () => st.name + '|' + st.script.lines.length;
+
+  function openScript(name, parsed, fromFile) {
+    const script = SF.buildScript(parsed.lines, parsed.meta);
+    st.script = script;
+    st.name = name;
+    st.follower = new SF.Follower(script, { minWords: +settings.minWords, ahead: +settings.ahead });
+    st.findFrom = null;
+    precompute();
+    render();
+    $('#welcome').hidden = true;
+    const title = (parsed.meta && parsed.meta.show) || name.replace(/\.[^.]+$/, '');
+    document.title = title + ' · Script Follower';
+    if (fromFile) {
+      const ok = writeJSON('sf.script', {
+        name, format: parsed.format, meta: parsed.meta,
+        lines: parsed.lines.map((l) => [l.type, l.text, l.speaker || '', l.sung ? 1 : 0, l.simul || 0, l.col || 0]),
+      });
+      if (!ok) toast('This script is too large to remember after a reload, but it works now.', 5000);
+    }
+    st.curLine = -1;
+    st.upNext = -1; st.upNextWho = -1; st.lead = false;
+    const saved = readJSON('sf.pos:' + scriptKey());
+    const lines = script.lines;
+    let start = lines.findIndex((l) => l.type === 'dialogue' || CUE_TYPES.has(l.type) || l.type === 'scene');
+    if (saved && saved.line >= 0 && saved.line < lines.length) start = saved.line;
+    moveToLine(Math.max(0, start), false);
+    if (saved && typeof saved.pos === 'number' && saved.line === st.curLine) {
+      st.follower.jump(saved.pos);
+      setCurrent(st.curLine, saved.pos);
+    }
+  }
+
+  function restoreSaved() {
+    const s = readJSON('sf.script');
+    if (!s || !Array.isArray(s.lines)) return false;
+    const lines = s.lines.map(([type, text, speaker, sung, simul, col]) => {
+      const o = { type, text };
+      if (speaker) o.speaker = speaker;
+      if (sung) o.sung = true;
+      if (simul) { o.simul = simul; o.col = col; }
+      return o;
+    });
+    openScript(s.name, { meta: s.meta || {}, lines, format: s.format }, false);
+    return true;
+  }
+
+  /* ============================== rendering ============================== */
+  function precompute() {
+    const lines = st.script.lines, n = lines.length;
+    st.dlgBefore = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) st.dlgBefore[i + 1] = st.dlgBefore[i] + (lines[i].type === 'dialogue' ? 1 : 0);
+    st.sceneAt = new Int32Array(n);
+    let sc = -1;
+    for (let i = 0; i < n; i++) {
+      if (lines[i].type === 'scene' || lines[i].type === 'heading') sc = i;
+      st.sceneAt[i] = sc;
+    }
+    st.nextCueAt = new Int32Array(n);
+    let nc = -1;
+    for (let i = n - 1; i >= 0; i--) { st.nextCueAt[i] = nc; if (CUE_TYPES.has(lines[i].type)) nc = i; }
+    st.normText = lines.map((l) => normalizeForFind((l.speaker ? l.speaker + ' ' : '') + l.text));
+  }
+
+  function lineHTML(ln, i) {
+    let inner;
+    if (ln.type === 'dialogue') {
+      inner = (ln.speaker ? '<span class="who">' + esc(ln.speaker) + '</span>' : '') +
+        ln.words.map((w, wi) => '<span class="w" data-w="' + wi + '">' + esc(w) + '</span>').join(' ');
+    } else if (ln.type === 'sfx') {
+      inner = '<span class="chip">' + esc(ln.text) + '</span>';
+    } else {
+      inner = esc(ln.text);
+    }
+    return '<div class="ln t-' + ln.type + (ln.sung ? ' sung' : '') + '" data-i="' + i + '">' + inner + '</div>';
+  }
+
+  function render() {
+    const lines = st.script.lines;
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (ln.simul) {
+        const g = ln.simul, cols = [];
+        let j = i;
+        for (; j < lines.length && lines[j].simul === g; j++) (cols[lines[j].col] = cols[lines[j].col] || []).push(lineHTML(lines[j], j));
+        out.push('<div class="simul">' + cols.map((c) => '<div class="col">' + (c || []).join('') + '</div>').join('') + '</div>');
+        i = j - 1;
+      } else {
+        out.push(lineHTML(ln, i));
+      }
+    }
+    const root = $('#script');
+    root.innerHTML = out.join('');
+    st.lineEls = new Array(lines.length);
+    for (const el of root.querySelectorAll('.ln')) st.lineEls[+el.dataset.i] = el;
+    st.wordEls = new Array(lines.length);
+  }
+
+  function wordsOf(i) {
+    if (!st.wordEls[i]) st.wordEls[i] = Array.from(st.lineEls[i].querySelectorAll('.w'));
+    return st.wordEls[i];
+  }
+
+  function markSaid(line, pos) {
+    const s = st.script;
+    if (s.lines[line].type !== 'dialogue') return;
+    const last = pos >= 0 && s.tokLine[pos] === line ? s.tokWord[pos] : -1;
+    wordsOf(line).forEach((el, wi) => el.classList.toggle('said', wi <= last));
+  }
+
+  // announce: show "PASSED <cue>" if this move carried past a cue (speech or a one-line nudge only).
+  function setCurrent(line, pos, announce = false) {
+    const els = st.lineEls, prev = st.curLine;
+    if (prev !== line) {
+      if (prev >= 0 && els[prev]) {
+        els[prev].classList.remove('current');
+        if (st.wordEls[prev]) for (const w of st.wordEls[prev]) w.classList.remove('said');
+      }
+      if (line > prev) for (let i = Math.max(0, prev); i < line; i++) els[i].classList.add('past');
+      else for (let i = line; i <= prev && i < els.length; i++) els[i].classList.remove('past');
+      els[line].classList.remove('past');
+      els[line].classList.add('current');
+      st.curLine = line;
+      if (announce && prev >= 0 && line > prev) cuePassedBetween(prev, line);
+      else if (goTimer) { clearTimeout(goTimer); goTimer = 0; }
+      updateWhere();
+      updateCue();
+      sendContext();
+    }
+    st.pos = pos;
+    markSaid(line, pos);
+    updateUpNext();
+    savePosSoon();
+  }
+
+  // Mark the next spoken line. Once about half the current line is heard, "lead" moves the
+  // highlight and the scroll onto the next line so it shows up before it's spoken.
+  function updateUpNext() {
+    const s = st.script, L = s.lines, i = st.curLine, ln = L[i];
+    let nx = -1;
+    for (let j = i + 1; j < L.length; j++) if (L[j].type === 'dialogue' && L[j].last >= L[j].first) { nx = j; break; }
+    let lead = true;
+    if (ln.type === 'dialogue' && ln.last >= ln.first) {
+      const total = ln.last - ln.first + 1, heard = st.pos - ln.first + 1;
+      lead = heard >= Math.max(1, Math.min(total - 3, Math.ceil(total * 0.45)));
+    }
+    if (st.upNext !== nx) {
+      const old = st.lineEls[st.upNext];
+      if (old) old.classList.remove('upnext', 'lead');
+      if (st.upNextWho >= 0 && st.lineEls[st.upNextWho]) st.lineEls[st.upNextWho].classList.remove('upnext-who');
+      st.upNext = nx;
+      st.upNextWho = nx > 0 && L[nx - 1].type === 'speaker' ? nx - 1 : -1;
+      if (st.upNextWho >= 0) st.lineEls[st.upNextWho].classList.add('upnext-who');
+    }
+    if (nx >= 0) {
+      st.lineEls[nx].classList.add('upnext');
+      st.lineEls[nx].classList.toggle('lead', lead);
+    }
+    st.lead = lead && nx >= 0;
+  }
+
+  let saveTimer = 0;
+  function savePosSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { if (st.script) writeJSON('sf.pos:' + scriptKey(), { line: st.curLine, pos: st.pos }); }, 400);
+  }
+
+  function updateWhere() {
+    const s = st.script, i = st.curLine;
+    const sc = st.sceneAt[i];
+    $('#sceneLbl').textContent = sc >= 0 ? s.lines[sc].text : (s.meta.show || '');
+    const total = st.dlgBefore[s.lines.length];
+    const n = Math.min(total, st.dlgBefore[i] + (s.lines[i].type === 'dialogue' ? 1 : 0));
+    $('#lineLbl').textContent = `line ${n} / ${total}`;
+  }
+
+  let goTimer = 0;
+  function updateCue() {
+    if (goTimer) return;                 // a "just passed" cue is showing; it refreshes when that ends
+    const s = st.script, i = st.curLine, nc = st.nextCueAt[i];
+    const box = $('#cue');
+    box.classList.remove('go');
+    $('#cueKey').textContent = 'NEXT';
+    if (nc < 0) {
+      $('#cueText').textContent = 'no more cues';
+      $('#cueDist').textContent = '';
+      box.classList.remove('standby');
+      return;
+    }
+    const between = st.dlgBefore[nc] - st.dlgBefore[i + 1];
+    $('#cueText').textContent = s.lines[nc].text;
+    $('#cueDist').textContent = between <= 0 ? 'after this line' : between === 1 ? 'in 1 line' : `in ${between} lines`;
+    box.classList.toggle('standby', between <= 0);
+  }
+
+  function cuePassedBetween(a, b) {
+    const s = st.script;
+    let last = -1;
+    for (let i = a + 1; i < b; i++) if (CUE_TYPES.has(s.lines[i].type)) last = i;
+    if (last < 0) return;
+    const nc = st.nextCueAt[b];
+    if (nc >= 0 && st.dlgBefore[nc] - st.dlgBefore[b + 1] <= 0) return;   // a standby is due: show that instead
+    clearTimeout(goTimer);
+    const box = $('#cue');
+    box.classList.remove('standby');
+    box.classList.add('go');
+    $('#cueKey').textContent = 'PASSED';
+    $('#cueText').textContent = s.lines[last].text;
+    $('#cueDist').textContent = '';
+    goTimer = setTimeout(() => { goTimer = 0; updateCue(); }, 3500);
+  }
+
+  /* ============================== scrolling ============================== */
+  let anim = 0;
+  function scrollToCurrent(smooth = true) {
+    if (!st.script || now() < st.detachedUntil) return;
+    let i = st.lead && st.upNext >= 0 ? st.upNext : st.curLine, el = st.lineEls[i];
+    while (el && el.offsetParent === null && i < st.lineEls.length - 1) el = st.lineEls[++i];   // hidden line
+    if (!el) return;
+    const sc = $('#scroller');
+    const top = sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+    const target = Math.max(0, top - sc.clientHeight * settings.anchor / 100);
+    cancelAnimationFrame(anim);
+    const from = sc.scrollTop, delta = target - from;
+    if (!smooth || Math.abs(delta) > sc.clientHeight * 2.5) { sc.scrollTop = target; return; }
+    const t0 = now(), dur = 420;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      sc.scrollTop = from + delta * (1 - Math.pow(1 - k, 3));
+      if (k < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+
+  function detach() {
+    cancelAnimationFrame(anim);
+    st.detachedUntil = now() + 10000;
+    $('#backPill').hidden = false;
+    clearTimeout(st.detachTimer);
+    st.detachTimer = setTimeout(() => { attach(); scrollToCurrent(); }, 10000);
+  }
+  function attach() {
+    st.detachedUntil = 0;
+    clearTimeout(st.detachTimer);
+    $('#backPill').hidden = true;
+  }
+
+  /* ============================== moving ============================== */
+  // how: 'click' | 'key' | 'find' … when the operator moved it by hand (logged for tuning)
+  function moveToLine(i, smooth = true, pos, announce = false, how) {
+    const s = st.script;
+    if (!s) return;
+    i = clamp(i, 0, s.lines.length - 1);
+    if (pos === undefined) pos = s.lines[i].first - 1;
+    if (how) logEvent({ type: 'manual', how, from: st.curLine, fromPos: st.pos, to: i, toPos: pos, text: s.lines[i].text.slice(0, 80) });
+    st.follower.jump(pos);
+    setCurrent(i, pos, announce);
+    attach();
+    scrollToCurrent(smooth);
+  }
+
+  function stepDialogue(n, how = 'key') {
+    const lines = st.script.lines;
+    let i = st.curLine, left = Math.abs(n);
+    const dir = Math.sign(n);
+    while (left > 0) {
+      let j = i + dir;
+      while (j >= 0 && j < lines.length && lines[j].type !== 'dialogue') j += dir;
+      if (j < 0 || j >= lines.length) break;
+      i = j; left--;
+    }
+    if (i !== st.curLine) moveToLine(i, true, undefined, n === 1, how);
+  }
+
+  function jumpCue(dir) {
+    const lines = st.script.lines;
+    for (let j = st.curLine + dir; j >= 0 && j < lines.length; j += dir) {
+      if (lines[j].type === 'music') { moveToLine(j, true, undefined, false, 'cue-key'); return; }
+    }
+    toast(dir > 0 ? 'No more music cues.' : 'No earlier music cues.');
+  }
+
+  /* ============================== find ============================== */
+  function normalizeForFind(t) {
+    return String(t).toLowerCase().replace(/['’‘`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+  function openFind() {
+    if (!st.script) return;
+    $('#findBox').hidden = false;
+    const inp = $('#findInput');
+    inp.focus(); inp.select();
+    st.findFrom = null;
+  }
+  function closeFind() { $('#findBox').hidden = true; $('#findInput').blur(); }
+  function doFind(dir) {
+    const q = normalizeForFind($('#findInput').value);
+    if (!q) return;
+    const n = st.script.lines.length;
+    const hits = [];
+    for (let i = 0; i < n; i++) if (st.normText[i].includes(q)) hits.push(i);
+    if (!hits.length) { $('#findCount').textContent = 'not found'; return; }
+    const from = st.findFrom == null ? st.curLine : st.findFrom;
+    let hit = dir > 0 ? hits.find((i) => i > from) : [...hits].reverse().find((i) => i < from);
+    if (hit === undefined) hit = dir > 0 ? hits[0] : hits[hits.length - 1];
+    st.findFrom = hit;
+    $('#findCount').textContent = `${hits.indexOf(hit) + 1} of ${hits.length}`;
+    moveToLine(hit, true, undefined, false, 'find');
+    const el = st.lineEls[hit];
+    el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  }
+
+  /* ============================== speech ============================== */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, wantListen = false, restartDelay = 250, lastStart = 0;
+  // Apple's recognizer keeps one running transcript per session and rarely marks anything final,
+  // so the end of that transcript is followed like the Whisper window (a "snapshot").
+  const SR_SNAPSHOT = SAFARI;
+  let srText = '', srCarry = '', srFails = 0;
+
+  async function startListening() {
+    if (!st.script) { toast('Open a script first.'); return; }
+    if (st.listening || st.starting) return;
+    st.starting = true;
+    st.needTap = false;
+    st.heardSomething = false;
+    srText = srCarry = '';
+    srFails = 0;
+    let engine = effectiveEngine();
+    if (engine === 'local' && !(await checkLocal())) {
+      if (SR) {
+        engine = 'chrome';
+        showBanner('The on-this-computer speech engine isn’t running, so Chrome’s online engine is being used. For the local engine, close this window and any old black Script Follower window, then start the app again with “Start Script Follower.bat”.');
+      } else {
+        st.starting = false;
+        showBanner('The local speech engine isn’t running. Start the app with “Start Script Follower.bat”.');
+        return;
+      }
+    }
+    if (engine === 'chrome' && !SR) {
+      st.starting = false;
+      showBanner('This browser has no speech recognition. Open Script Follower in Google Chrome or Microsoft Edge.');
+      return;
+    }
+    st.engine = engine;
+    wantListen = true;
+    st.listening = true;
+    st.lastResultAt = now();
+    restartDelay = 250;
+    try {
+      if (engine === 'local') await startLocal();
+      else { startRec(); if (!SR_SNAPSHOT) startMeter(); }
+    } catch (e) {
+      st.starting = false;
+      stopListening();
+      showBanner(e && e.name === 'NotAllowedError'
+        ? 'Microphone access is blocked. Click the mic icon at the right end of the address bar, choose Allow, then press Listen.'
+        : 'Could not start listening: ' + ((e && e.message) || e));
+      return;
+    }
+    st.starting = false;
+    $('#recBadge').hidden = !(engine === 'local' && settings.recordAudio);
+    requestWakeLock();
+    if (IOS && !readJSON('sf.tipAutoLock')) {
+      writeJSON('sf.tipAutoLock', 1);
+      showBanner('Tip: so the iPad screen stays on during the show, set Settings → Display & Brightness → Auto-Lock → Never.');
+    }
+    updateListenUI();
+  }
+
+  function stopListening() {
+    wantListen = false;
+    st.listening = false;
+    st.needTap = false;
+    srText = srCarry = '';
+    const r = rec;
+    rec = null;
+    if (r) { try { r.abort(); } catch { /* already stopped */ } }
+    stopLocal();
+    stopMeter();
+    releaseWakeLock();
+    $('#heardInterim').textContent = '';
+    $('#recBadge').hidden = true;
+    setStatus('Paused');
+    updateListenUI();
+  }
+
+  /* ---------- on-this-computer engine: Whisper in follower_server.py ---------- */
+  // The page captures the mic at 16 kHz and streams it over a websocket; the server sends back
+  // a transcript of the last ~8 seconds after every update (each one is a "snapshot").
+  const TAP = `class Tap extends AudioWorkletProcessor {
+    constructor() { super(); this.b = new Float32Array(1600); this.n = 0; }
+    process(inputs) {
+      const c = inputs[0] && inputs[0][0];
+      if (c) for (let k = 0; k < c.length; k++) { this.b[this.n++] = c[k]; if (this.n === 1600) { this.port.postMessage(this.b.slice(0)); this.n = 0; } }
+      return true;
+    }
+  }
+  registerProcessor('tap', Tap);`;
+  const local = { info: null, ws: null, ctx: null, stream: null, node: null };
+
+  async function checkLocal() {
+    try {
+      const r = await fetch('engine.json', { cache: 'no-store' });
+      local.info = r.ok ? await r.json() : null;
+    } catch { local.info = null; }
+    return local.info;
+  }
+
+  async function startLocal() {
+    const info = local.info;
+    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+    if (settings.micId) audio.deviceId = { ideal: settings.micId };
+    local.stream = await navigator.mediaDevices.getUserMedia({ audio });
+    const track = local.stream.getAudioTracks()[0];
+    st.micLabel = (track && track.label) || '';
+    $('#meter').title = 'Microphone: ' + st.micLabel;
+    local.ctx = new AudioContext({ sampleRate: 16000 });
+    await local.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' })));
+    local.node = new AudioWorkletNode(local.ctx, 'tap');
+    local.ctx.createMediaStreamSource(local.stream).connect(local.node);
+    local.node.connect(local.ctx.destination);   // keeps the graph running; the tap outputs silence
+    await local.ctx.resume();
+
+    const ws = new WebSocket(`ws://${location.hostname}:${info.ws}`);
+    ws.binaryType = 'arraybuffer';
+    local.ws = ws;
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'start', script: st.name, line: st.curLine, mic: st.micLabel, recordAudio: !!settings.recordAudio }));
+      ctxLine = -2;
+      sendContext();
+      setStatus(info.ready ? 'Listening (on this computer)' : 'Loading the speech model…');
+    };
+    ws.onmessage = (e) => { try { onLocalMessage(JSON.parse(e.data)); } catch { /* ignore bad message */ } };
+    ws.onclose = () => {
+      if (local.ws === ws && st.listening) {
+        stopListening();
+        showBanner('Lost the connection to the on-this-computer speech engine. Was its black window closed? Start the app again with “Start Script Follower.bat”.');
+      }
+    };
+    local.node.port.onmessage = (e) => {
+      const f = e.data, pcm = new Int16Array(f.length);
+      let sum = 0;
+      for (let i = 0; i < f.length; i++) { const v = f[i] < -1 ? -1 : f[i] > 1 ? 1 : f[i]; sum += v * v; pcm[i] = v * 32767; }
+      $('#meter i').style.width = clamp((20 * Math.log10(Math.sqrt(sum / f.length) + 1e-9) + 60) / 55, 0, 1) * 100 + '%';
+      if (ws.readyState === 1) ws.send(pcm.buffer);
+    };
+  }
+
+  function stopLocal() {
+    const ws = local.ws;
+    local.ws = null;
+    if (ws) { try { ws.close(); } catch { /* closed */ } }
+    if (local.stream) local.stream.getTracks().forEach((t) => t.stop());
+    if (local.ctx) local.ctx.close().catch(() => {});
+    local.stream = local.ctx = local.node = null;
+    $('#meter i').style.width = '0';
+  }
+
+  function onLocalMessage(d) {
+    if (d.type === 'text') {
+      st.lastResultAt = now();
+      st.lastTook = d.took;
+      if (d.text) onSpeech(d.text, false, true);
+      else { $('#matchInfo').textContent = 'music / no words'; $('#matchInfo').className = ''; }
+      updateListenUI();
+    } else if (d.type === 'quiet') {
+      st.lastResultAt = now();
+      $('#matchInfo').textContent = 'quiet';
+      $('#matchInfo').className = '';
+    } else if (d.type === 'ready') {
+      setStatus('Listening (on this computer)');
+    } else if (d.type === 'status') {
+      setStatus(d.text);
+    } else if (d.type === 'error') {
+      stopListening();
+      showBanner(d.text);
+    }
+  }
+
+  // Tell Whisper what's likely to be said. The current line and the two before it go in as
+  // text, and so do the next spoken lines (that lets it catch them sooner). Upcoming SUNG
+  // lines go in only as a jumbled list of their unusual words: when Whisper can't make out
+  // a sung phrase it fills it in from the prompt, which made the app jump ahead of singers.
+  const COMMON = new Set(('that this with have what your they there their will would could should from were been ' +
+    'when then than them just like know into come some here where which about because want going well very only ' +
+    'never ever again back away does done make made said tell take give look over much more most such even also ' +
+    "dont didnt cant wont thats youre were whats hello yeah okay").split(' '));
+  let ctxLine = -2;
+  function sendContext() {
+    if (!local.ws || local.ws.readyState !== 1 || !st.script || st.curLine === ctxLine) return;
+    ctxLine = st.curLine;
+    const L = st.script.lines, said = [], soon = [];
+    const clean = (t) => t.replace(/\([^)]*\)/g, ' ');
+    for (let j = st.curLine, n = 0; j >= 0 && n < 3; j--) if (L[j].type === 'dialogue') { said.unshift(j); n++; }
+    for (let j = st.curLine + 1, n = 0; j < L.length && n < 4; j++) if (L[j].type === 'dialogue') { soon.push(j); n++; }
+    // Spoken lines up to the first sung one go in as text; from there on, only their words.
+    const firstSung = soon.findIndex((j) => L[j].sung);
+    const asText = firstSung < 0 ? soon : soon.slice(0, firstSung);
+    const vocab = new Map();
+    for (const j of firstSung < 0 ? [] : soon.slice(firstSung)) {
+      for (const w of clean(L[j].text).match(/[A-Za-z][A-Za-z'’-]{3,}/g) || []) {
+        const k = w.toLowerCase().replace(/['’]/g, '');
+        if (!COMMON.has(k) && !vocab.has(k)) vocab.set(k, w);
+      }
+    }
+    const words = [...vocab.keys()].sort().map((k) => vocab.get(k));   // alphabetical: no script order to copy
+    const text = said.concat(asText.slice(0, 3)).map((j) => clean(L[j].text)).join(' ');
+    const prompt = ((words.length ? words.join(', ') + '. ' : '') + text).replace(/\s+/g, ' ').trim();
+    local.ws.send(JSON.stringify({ type: 'context', prompt }));
+  }
+
+  function logEvent(ev) {
+    if (local.ws && local.ws.readyState === 1) local.ws.send(JSON.stringify({ type: 'log', event: ev }));
+  }
+
+  function startRec() {
+    const r = new SR();
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = settings.lang;
+    r.maxAlternatives = 1;
+    r.onstart = () => { if (rec === r) setStatus('Listening'); };
+    r.onresult = (e) => {
+      if (rec !== r) return;
+      st.lastResultAt = now();
+      restartDelay = 250;
+      srFails = 0;
+      st.heardSomething = true;
+      if (SR_SNAPSHOT) {
+        let t = '';
+        for (let i = 0; i < e.results.length; i++) t += ' ' + e.results[i][0].transcript;
+        srText = t.replace(/\s+/g, ' ').trim();
+        onSpeech((srCarry ? srCarry + ' ' : '') + srText, false, true);
+        updateListenUI();
+        return;
+      }
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) onSpeech(res[0].transcript, true);
+        else interim += res[0].transcript + ' ';
+      }
+      onSpeech(interim, false);
+      updateListenUI();
+    };
+    r.onerror = (e) => {
+      if (rec !== r) return;
+      switch (e.error) {
+        case 'not-allowed':
+        case 'service-not-allowed':
+          // An iPad may refuse to restart listening on its own after a while: ask for a tap.
+          if (IOS && st.heardSomething) { needTapToResume(); break; }
+          stopListening();
+          showBanner(!SAFARI ? 'Microphone access is blocked. Click the mic icon at the right end of the address bar, choose Allow, then press Listen.'
+            : 'The iPad didn’t allow listening. Check that Dictation is on (Settings → General → Keyboard → Enable Dictation), ' +
+              'then tap Listen and choose Allow for the microphone and speech recognition. If you chose Don’t Allow before: ' +
+              'Settings → Safari → Microphone → Ask.' + (STANDALONE && e.error === 'service-not-allowed'
+              ? ' If it still won’t start from the Home Screen icon, open the app’s web page in Safari and use it there.' : ''));
+          break;
+        case 'audio-capture':
+          if (SR_SNAPSHOT) {
+            stopListening();
+            showBanner('The microphone isn’t available. Another app may be using it: close that app, then tap Listen.');
+            break;
+          }
+          if (meter || !meterOff) {
+            // Some audio drivers dislike two captures at once: drop the level meter and retry.
+            meterOff = true;
+            stopMeter();
+            setStatus('Retrying the microphone without the level meter…', 'warn');
+            break;
+          }
+          stopListening();
+          showBanner('No microphone found. Check Windows Settings → System → Sound → Input, then press Listen.');
+          break;
+        case 'network':
+          setStatus('Can’t reach the speech service. Check internet; retrying…', 'bad');
+          restartDelay = Math.min(restartDelay * 2, 8000);
+          updateListenUI(true);
+          break;
+        case 'language-not-supported':
+          stopListening();
+          showBanner('The speech service does not support ' + settings.lang + '. Pick another language in Settings.');
+          break;
+        default: break;   // 'no-speech' and 'aborted' are routine; onend restarts
+      }
+    };
+    r.onend = () => {
+      if (rec === r) rec = null;
+      if (SR_SNAPSHOT && srText) {
+        // A new session starts with an empty transcript: carry the last few words over.
+        srCarry = ((srCarry ? srCarry + ' ' : '') + srText).split(' ').slice(-10).join(' ');
+        srText = '';
+      }
+      if (wantListen) scheduleRestart(restartDelay);
+    };
+    try {
+      r.start();
+      rec = r;
+      lastStart = now();
+    } catch {
+      if (IOS && ++srFails >= 3) needTapToResume();
+      else if (wantListen) scheduleRestart(1000);
+    }
+  }
+
+  function scheduleRestart(ms) {
+    setTimeout(() => { if (wantListen && !rec && !st.needTap) startRec(); }, ms);
+  }
+
+  // The iPad stopped listening and won't restart without a tap: the Listen button asks for one.
+  function needTapToResume() {
+    st.needTap = true;
+    setStatus('Stopped by the iPad. Tap to keep listening', 'warn');
+    updateListenUI(true);
+  }
+
+  // Watchdog: Chrome's recognizer sometimes goes silent without ending. Restart it if so.
+  setInterval(() => {
+    if (!wantListen) return;
+    const quiet = now() - st.lastResultAt;
+    if (rec && quiet > 25000 && now() - lastStart > 25000) { try { rec.abort(); } catch { /* restarts in onend */ } }
+    updateListenUI();
+  }, 3000);
+
+  function onSpeech(text, isFinal, snapshot = false) {
+    updateHeard(text, isFinal, snapshot);
+    if (!st.follower || !text.trim()) return;
+    const res = st.follower.heard(text, isFinal, snapshot ? { snapshot: true } : undefined);
+    if (!res) return;
+    if (res.moved) {
+      const line = st.script.tokLine[res.pos];
+      if (line !== st.curLine) logEvent({ type: 'auto', from: st.curLine, to: line, pos: res.pos, words: res.words, score: +res.score.toFixed(2) });
+      setCurrent(line, res.pos, true);
+      scrollToCurrent(true);
+    }
+    const mi = $('#matchInfo');
+    if (res.lost) {
+      mi.textContent = 'lost: searching whole script';
+      mi.className = 'lost';
+      if (st.listening) setStatus('Lost its place. Click the right line, or keep listening', 'warn');
+    } else if (res.moved || res.words >= 2) {
+      mi.textContent = `✓ matched ${res.words} words` + (st.engine === 'local' && st.lastTook ? ` · ${st.lastTook.toFixed(1)}s` : '');
+      mi.className = 'ok';
+      if ((isFinal || snapshot || res.moved) && st.listening) setStatus(st.engine === 'local' ? 'Listening (on this computer)' : 'Listening');
+    } else if (isFinal || snapshot) {
+      mi.textContent = 'no match yet';
+      mi.className = '';
+    }
+    $('#miniDot').className = res.lost ? 'lost' : st.listening ? 'on' : '';
+  }
+
+  function updateHeard(text, isFinal, snapshot) {
+    const t = text.trim();
+    if (snapshot) {
+      $('#heardFinal').textContent = t;
+      $('#heardInterim').textContent = '';
+    } else if (isFinal) {
+      if (t) st.heardWords.push(...t.split(/\s+/));
+      if (st.heardWords.length > 24) st.heardWords.splice(0, st.heardWords.length - 24);
+      $('#heardFinal').textContent = st.heardWords.join(' ');
+    } else {
+      $('#heardInterim').textContent = t;
+    }
+  }
+
+  function updateListenUI(error) {
+    const b = $('#listenBtn');
+    const quiet = st.listening && now() - st.lastResultAt > 12000;
+    b.classList.toggle('on', st.listening);
+    b.classList.toggle('quiet', st.listening && quiet && !error);
+    b.classList.toggle('err', !!error);
+    $('#listenLbl').textContent = st.needTap ? 'Tap to resume' : st.listening ? 'Listening' : 'Listen';
+    if (st.listening && quiet && !error && !/warn|bad/.test($('#status').className)) setStatus('Listening (no speech heard for a while)');
+    $('#miniDot').className = st.listening ? 'on' : '';
+  }
+
+  function toggleListen() {
+    if (st.listening && st.needTap) {          // resume after the iPad stopped dictation
+      st.needTap = false;
+      srFails = 0;
+      restartDelay = 250;
+      if (!rec) startRec();
+      setStatus('Listening');
+      updateListenUI();
+      return;
+    }
+    if (st.listening) stopListening(); else startListening();
+  }
+
+  /* ---------- mic level meter (separate capture of the same default mic) ---------- */
+  let meter = null, meterOff = false;
+  async function startMeter() {
+    if (meter || meterOff || !navigator.mediaDevices) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (!st.listening || meterOff) { stream.getTracks().forEach((t) => t.stop()); return; }
+      const ctx = new AudioContext();
+      const an = ctx.createAnalyser();
+      an.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Float32Array(an.fftSize), bar = $('#meter i');
+      meter = { stream, ctx, timer: 0 };
+      meter.timer = setInterval(() => {
+        an.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const db = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
+        bar.style.width = clamp((db + 60) / 55, 0, 1) * 100 + '%';
+      }, 70);
+      const label = stream.getAudioTracks()[0] && stream.getAudioTracks()[0].label;
+      if (label) $('#meter').title = 'Microphone: ' + label;
+    } catch { /* meter is optional */ }
+  }
+  function stopMeter() {
+    if (!meter) return;
+    clearInterval(meter.timer);
+    meter.stream.getTracks().forEach((t) => t.stop());
+    meter.ctx.close();
+    meter = null;
+    $('#meter i').style.width = '0';
+  }
+
+  let wakeLock = null;
+  async function requestWakeLock() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not supported */ } }
+  function releaseWakeLock() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !st.listening) return;
+    requestWakeLock();
+    if (st.engine === 'chrome' && !rec && !st.needTap) scheduleRestart(300);   // the iPad stops dictation in the background
+  });
+
+  /* ============================== ui bits ============================== */
+  function setStatus(text, kind) {
+    const s = $('#status');
+    s.textContent = text;
+    s.className = kind || (/^(Listening|Paused)$/.test(text) ? 'routine' : '');
+    s.title = text;
+  }
+
+  let toastTimer = 0;
+  function toast(text, ms = 3500) {
+    const t = $('#toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  }
+
+  function showBanner(text) { $('#bannerText').textContent = text; $('#banner').hidden = false; }
+
+  function toggleFullscreen() {
+    const d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      const r = req && req.call(el);
+      if (r && r.catch) r.catch(() => {});
+    }
+  }
+
+  function toggleChrome() {
+    document.body.classList.toggle('no-chrome');
+    $('#miniDot').hidden = !document.body.classList.contains('no-chrome');
+    requestAnimationFrame(() => scrollToCurrent(false));
+  }
+
+  function openPicker() { $('#fileInput').value = ''; $('#fileInput').click(); }
+
+  function bindUI() {
+    $('#listenBtn').addEventListener('click', toggleListen);
+    $('#openBtn').addEventListener('click', openPicker);
+    $('#welcomeOpen').addEventListener('click', openPicker);
+    $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) loadFile(f); });
+    $('#findBtn').addEventListener('click', openFind);
+    $('#smallerBtn').addEventListener('click', () => fontStep(-2));
+    $('#biggerBtn').addEventListener('click', () => fontStep(2));
+    $('#fsBtn').addEventListener('click', toggleFullscreen);
+    $('#settingsBtn').addEventListener('click', () => { syncSettingsForm(); refreshDeviceSettings(); $('#settingsDlg').showModal(); });
+    $('#helpBtn').addEventListener('click', () => $('#helpDlg').showModal());
+    $('#bannerClose').addEventListener('click', () => { $('#banner').hidden = true; });
+    $('#backPill').addEventListener('click', () => { attach(); scrollToCurrent(); });
+    $('#touchBar').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || !st.script) return;
+      switch (b.dataset.act) {
+        case 'next': stepDialogue(1, 'touch'); break;
+        case 'prev': stepDialogue(-1, 'touch'); break;
+        case 'nextSong': jumpCue(1); break;
+        case 'prevSong': jumpCue(-1); break;
+        case 'live': attach(); scrollToCurrent(); break;
+        default: break;
+      }
+    });
+    $('#findPrev').addEventListener('click', () => doFind(-1));
+    $('#findNext').addEventListener('click', () => doFind(1));
+    $('#findClose').addEventListener('click', closeFind);
+    for (const d of document.querySelectorAll('dialog')) {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    }
+
+    const sc = $('#scroller');
+    sc.addEventListener('wheel', detach, { passive: true });
+    sc.addEventListener('touchmove', detach, { passive: true });
+    sc.addEventListener('pointerdown', (e) => { if (e.target === sc) detach(); });   // scrollbar drag
+    $('#script').addEventListener('click', (e) => {
+      if (String(window.getSelection())) return;
+      const ln = e.target.closest('.ln');
+      if (!ln) return;
+      const i = +ln.dataset.i;
+      const w = e.target.closest('.w');
+      let pos;
+      if (w) {
+        const s = st.script, wi = +w.dataset.w, L = s.lines[i];
+        for (let t = L.first; t <= L.last; t++) if (s.tokWord[t] >= wi) { pos = t - 1; break; }
+      }
+      moveToLine(i, true, pos, false, 'click');
+    });
+
+    const fi = $('#findInput');
+    fi.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); doFind(e.shiftKey ? -1 : 1); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
+    });
+    fi.addEventListener('input', () => { st.findFrom = null; $('#findCount').textContent = ''; });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); openFind(); return; }
+      if (e.target.closest('input, select, textarea, dialog')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!st.script && e.key !== 'o' && e.key !== '?') return;
+      switch (e.key) {
+        case ' ': e.preventDefault(); toggleListen(); break;
+        case 'ArrowDown': case 'j': e.preventDefault(); stepDialogue(1); break;
+        case 'ArrowUp': case 'k': e.preventDefault(); stepDialogue(-1); break;
+        case 'PageDown': e.preventDefault(); stepDialogue(8); break;
+        case 'PageUp': e.preventDefault(); stepDialogue(-8); break;
+        case ']': jumpCue(1); break;
+        case '[': jumpCue(-1); break;
+        case 'Enter': e.preventDefault(); attach(); scrollToCurrent(); break;
+        case 'Escape': closeFind(); break;
+        case 'f': case 'F': toggleFullscreen(); break;
+        case 'h': case 'H': toggleChrome(); break;
+        case '+': case '=': fontStep(2); break;
+        case '-': case '_': fontStep(-2); break;
+        case '/': e.preventDefault(); openFind(); break;
+        case '?': $('#helpDlg').showModal(); break;
+        case 'o': case 'O': openPicker(); break;
+        case 'd': case 'D':
+          settings.showDirections = !settings.showDirections; applySettings();
+          toast(settings.showDirections ? 'Stage directions shown' : 'Stage directions hidden');
+          requestAnimationFrame(() => scrollToCurrent(false));
+          break;
+        default: break;
+      }
+    });
+
+    let depth = 0;
+    const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { depth++; $('#dropHint').hidden = false; } });
+    window.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) $('#dropHint').hidden = true; });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      depth = 0;
+      $('#dropHint').hidden = true;
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) loadFile(f);
+    });
+    window.addEventListener('resize', () => scrollToCurrent(false));
+  }
+
+  function setupForDevice() {
+    if (TOUCH) {
+      $('#welcomeHint').innerHTML = 'Pick it from the Files app.<br>.sss / .docx sound scripts · PDF · Markdown · plain text';
+      $('#helpTouch').hidden = false;
+    }
+    if (IOS) {
+      $('#helpIpad').hidden = false;
+      $('#fileInput').removeAttribute('accept');   // the iPad's picker greys out unusual types such as .sss
+      if (!STANDALONE) {
+        const h = $('#installHint');
+        h.innerHTML = 'To install it: tap Safari’s <b>Share</b> button, then <b>Add to Home Screen</b>. ' +
+          'It then opens from the Home Screen and works without internet.';
+        h.hidden = false;
+      }
+    }
+    const el = document.documentElement;
+    $('#fsBtn').hidden = STANDALONE || !(el.requestFullscreen || el.webkitRequestFullscreen);
+  }
+
+  /* ============================== start ============================== */
+  configureEngineUI();
+  applySettings();
+  syncSettingsForm();
+  bindSettings();
+  bindUI();
+  setupForDevice();
+  if (location.protocol === 'file:') showBanner('Opened straight from a file, so Chrome may keep asking for the microphone. Start it with "Start Script Follower.bat" instead.');
+  try { restoreSaved(); } catch (e) { console.warn('Could not restore the saved script', e); }
+  checkLocal().then((info) => {
+    st.hasLocal = !!info;
+    configureEngineUI();
+    syncSettingsForm();
+    if (!st.hasLocal && !SR) {
+      showBanner(IOS ? 'Speech recognition isn’t available in this browser. Open Script Follower in Safari.'
+        : 'This browser has no speech recognition. Open Script Follower in Google Chrome or Microsoft Edge.');
+    }
+  });
+  // Installed copies (served over https, e.g. on an iPad) keep themselves offline with a service worker.
+  // The laptop copy (http://localhost) doesn't use one, so edits there always show up.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw=1\b/.test(location.search))) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* still works, just not offline */ });
+  }
+
+  // Handle for testing from the console: SFApp.hear('words', true)
+  window.SFApp = {
+    st, settings,
+    hear: (t, f = true) => onSpeech(t, f),
+    goto: (i) => moveToLine(i),
+    listen: () => toggleListen(),
+    snapshot: (t) => onSpeech(t, false, true),
+    openText: (name, text) => openScript(name, SF.parseText(text, name), true),
+  };
+})();
+</script>
+</body>
+</html>
